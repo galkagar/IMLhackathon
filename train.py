@@ -26,11 +26,11 @@ NUM_WORKERS = 6
 IMAGE_SIZE = 224
 BATCH_SIZE = 32
 NUM_CLASSES = 20
-EPOCHS = 50
+EPOCHS = 70
 LR = 1e-3
 VAL_FRACTION = 0.1
 SPLIT_SEED = 42
-USE_JSD = False
+USE_JSD = True
 LAMBDA_JSD = 12.0
 JSD_BATCH_SIZE = 16
 
@@ -72,6 +72,12 @@ AUGMIX = transforms.AugMix(
     all_ops=True,
 )
 
+AUG = transforms.Compose([
+    AUGMIX,
+    transforms.RandomGrayscale(p=0.25),
+])
+
+
 GEOMETRIC = transforms.Compose([
     transforms.RandomResizedCrop(IMAGE_SIZE),
     transforms.RandomHorizontalFlip(),
@@ -99,8 +105,8 @@ class AugMixTripleDataset(Dataset):
 
         return (
             FINALIZE(image),
-            FINALIZE(AUGMIX(image)),
-            FINALIZE(AUGMIX(image)),
+            FINALIZE(AUG(image)),
+            FINALIZE(AUG(image)),
             label,
         )
 
@@ -200,14 +206,14 @@ def load_datasets_jsd(
 
     probe_indices = train_indices[:n_val]
     probe_loader = DataLoader(
-        Subset(val_full, probe_indices), batch_size=64, shuffle=False
+        Subset(val_full, probe_indices), batch_size=64, shuffle=False, num_workers=NUM_WORKERS, persistent_workers=True,
     )
 
     train_dataset = AugMixTripleDataset(Subset(raw, train_indices))
     val_dataset = Subset(val_full, val_indices)
 
-    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
-    val_loader = DataLoader(val_dataset, batch_size=64, shuffle=False)
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=NUM_WORKERS, persistent_workers=True, )
+    val_loader = DataLoader(val_dataset, batch_size=64, shuffle=False, num_workers=NUM_WORKERS, persistent_workers=True,)
 
     return train_loader, val_loader, probe_loader
 
