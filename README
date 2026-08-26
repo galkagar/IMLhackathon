@@ -1,0 +1,40 @@
+ID: 212056592
+NAME: Gal Kagarlitsky
+
+Model Design
+************
+We trained a custom ResNet-style convolutional network from random initialization (no pretrained weights),
+built around residual blocks with skip connections to allow stable training at depth.
+The stem downsamples early (224->112->56) to keep computation manageable,
+followed by four stages of two residual blocks each, doubling channels (32->64->128->256) while halving spatial resolution,
+then global average pooling into a 20-way linear classifier.
+In the final network we had 2,809,460 parameters. we use dropout rate p = 0.2.
+
+Training Strategy
+*****************
+Loss: cross-entropy on the clean view + Jensen-Shannon consistency term *see below.
+Optimizer: Adam, lr=1e-3
+Epochs: 70. Best checkpoint selected by validation accuracy. batch size = 32.
+
+Manipulations Attempted
+***********************
+Standard augmentation: RandomResizedCrop, RandomHorizontalFlip, RandomGrayscale(p=0.2).
+AugMix (severity=3, mixture_width=3, all_ops=True):
+composes chains of random visual operations (translate, shear, contrast, posterize, color, etc.)
+blended together, to expose the model to a broad, varied family of visual distortions rather
+than one fixed corruption type.
+
+Integration Strategy
+********************
+Augmentations were applied only during training, on the fly, never baked into a static dataset.
+For robustness specifically, we used an AugMix + Jensen-Shannon divergence consistency loss:
+for each training image, the model is run on the clean version and two independently-AugMix'd versions,
+and an extra loss term penalizes disagreement between the three predicted class distributions
+(weighted by lambda=12). This directly optimizes for invariance to visual manipulation.
+
+Impact on Performance
+*********************
+Clean validation accuracy: 0.61 -> 0.86 on clean images.
+We also notice that the mean of accuracy rate over the different types of augmentations we reach: 0.88.
+This results better over clean images, most likely a result of high lambda hyper parameter of JSD forcing
+the model to be more invariant to images.
